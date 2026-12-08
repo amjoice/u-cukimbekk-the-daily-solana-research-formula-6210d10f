@@ -21,13 +21,31 @@ ENTRY = (
 )
 
 
-def main() -> None:
+def resolve_output_path() -> str:
     out_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(ENTRY)
-    print(f"wrote {path}: {len(ENTRY)} chars")
+    return os.path.join(out_dir, "entry.txt")
+
+
+def write_entry(path: str, text: str) -> tuple[int, int]:
+    """Write text atomically, then read it back to verify the round-trip."""
+    if not text.strip():
+        raise ValueError("entry text is empty")
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp_path, path)
+    with open(path, "r", encoding="utf-8") as f:
+        written = f.read()
+    if written != text:
+        raise RuntimeError("round-trip verification failed: written text differs")
+    return len(text), len(text.encode("utf-8"))
+
+
+def main() -> None:
+    path = resolve_output_path()
+    chars, byte_count = write_entry(path, ENTRY)
+    print(f"wrote {path}: {chars} chars ({byte_count} bytes)")
 
 
 if __name__ == "__main__":
